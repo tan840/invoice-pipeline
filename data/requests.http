@@ -1,0 +1,24 @@
+### Health check
+GET http://localhost:3001/health
+
+### Store an invoice
+POST http://localhost:3001/invoices
+Content-Type: application/json
+
+{
+  "issuer": "ACME GmbH",
+  "vatNumber": "DE123456789",
+  "invoiceNumber": "2026-0042",
+  "issueDate": "2026-12-10",
+  "currency": "EUR",
+  "totalCents": 12050,
+  "lineItems": [
+    { "description": "Consulting", "quantity": 1, "unitPriceCents": 12050 }
+  ]
+}
+
+### Read it back
+GET http://localhost:3001/invoices/1
+
+### Find by issuer and number
+GET http://localhost:3001/invoices?issuer=ACME GmbH&number=2026-0042

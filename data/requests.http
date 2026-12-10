@@ -21,4 +21,34 @@ Content-Type: application/json
 GET http://localhost:3001/invoices/1
 
 ### Find by issuer and number
-GET http://localhost:3001/invoices?issuer=ACME GmbH&number=2026-0042
+GET http://localhost:3001/invoices?issuer=ACME%20GmbH&number=2026-0042
+
+### Duplicate: send the same invoice again -> expect 409
+POST http://localhost:3001/invoices
+Content-Type: application/json
+
+{
+  "issuer": "ACME GmbH",
+  "invoiceNumber": "2026-0042"
+}
+
+### Missing issuer -> expect 400
+POST http://localhost:3001/invoices
+Content-Type: application/json
+
+{
+  "invoiceNumber": "2026-0099"
+}
+
+### totalCents not an integer -> expect 400
+POST http://localhost:3001/invoices
+Content-Type: application/json
+
+{
+  "issuer": "ACME GmbH",
+  "invoiceNumber": "2026-0100",
+  "totalCents": 120.5
+}
+
+### Non-numeric id -> expect 400
+GET http://localhost:3001/invoices/abc

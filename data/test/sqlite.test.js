@@ -76,25 +76,9 @@ describe('createSqliteStorage', () => {
     }
   });
 
-  it('validates dbPath and invoice inputs', async () => {
+  // Invoice input checks now live in validateInvoice (see validateInvoice.test.js).
+  it('rejects an empty or missing dbPath', () => {
     assert.throws(() => createSqliteStorage(''), TypeError);
     assert.throws(() => createSqliteStorage(null), TypeError);
-
-    const storage = createSqliteStorage(':memory:');
-    try {
-      await assert.rejects(() => storage.saveInvoice(null), TypeError);
-      await assert.rejects(() => storage.saveInvoice({ issuer: '', invoiceNumber: '1' }), TypeError);
-      await assert.rejects(() => storage.saveInvoice({ issuer: 'A', invoiceNumber: '  ' }), TypeError);
-      await assert.rejects(
-        () => storage.saveInvoice({ issuer: 'A', invoiceNumber: '1', totalCents: 12.5 }),
-        TypeError
-      );
-      await assert.rejects(
-        () => storage.saveInvoice({ issuer: 'A', invoiceNumber: '1', lineItems: 'bad' }),
-        TypeError
-      );
-    } finally {
-      storage.close();
-    }
   });
 });

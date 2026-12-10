@@ -65,31 +65,8 @@ export function createSqliteStorage(dbPath) {
   }
 
   return {
+    // Expects an invoice already checked by validateInvoice (in the routes).
     async saveInvoice(invoice) {
-      if (!invoice || typeof invoice !== 'object') {
-        throw new TypeError('invoice must be an object');
-      }
-      if (typeof invoice.issuer !== 'string' || !invoice.issuer.trim()) {
-        throw new TypeError('invoice.issuer must be a non-empty string');
-      }
-      if (typeof invoice.invoiceNumber !== 'string' || !invoice.invoiceNumber.trim()) {
-        throw new TypeError('invoice.invoiceNumber must be a non-empty string');
-      }
-      if (
-        invoice.totalCents !== undefined &&
-        invoice.totalCents !== null &&
-        !Number.isInteger(invoice.totalCents)
-      ) {
-        throw new TypeError('invoice.totalCents must be an integer');
-      }
-      if (
-        invoice.lineItems !== undefined &&
-        invoice.lineItems !== null &&
-        !Array.isArray(invoice.lineItems)
-      ) {
-        throw new TypeError('invoice.lineItems must be an array');
-      }
-
       try {
         const result = insertStmt.run(
           invoice.issuer,

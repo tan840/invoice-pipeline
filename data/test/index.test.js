@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
-import { describe, it } from 'node:test';
-import { createApp } from '../src/index.js';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { createApp } from '../src/app.js';
+import { createSqliteStorage } from '../src/storage/sqlite.js';
 
 function invokeApp(app, { method = 'GET', url = '/', headers = {}, body = null } = {}) {
   return new Promise((resolve, reject) => {
@@ -41,15 +45,29 @@ function invokeApp(app, { method = 'GET', url = '/', headers = {}, body = null }
 }
 
 describe('data service app', () => {
+  // Each test run uses its own temporary database, never data/invoices.db
+  let tempDir;
+  let storage;
+  let app;
+
+  before(() => {
+    tempDir = mkdtempSync(join(tmpdir(), 'invoice-pipeline-app-test-'));
+    storage = createSqliteStorage(join(tempDir, 'test.db'));
+    app = createApp(storage);
+  });
+
+  after(() => {
+    storage.close();
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
   it('responds with ok on GET /health', async () => {
-    const app = createApp();
     const res = await invokeApp(app, { method: 'GET', url: '/health' });
     assert.equal(res.status, 200);
-    assert.deepEqual(JSON.parse(res.body), { status: 'ok', server: 'data' });
+    assert.deepEqual(JSON.parse(res.body), { status: 'ok', service: 'data' });
   });
 
   it('returns 400 JSON on malformed JSON request body', async () => {
-    const app = createApp();
     const badJson = '{invalid';
     const res = await invokeApp(app, {
       method: 'POST',
@@ -61,6 +79,6 @@ describe('data service app', () => {
       body: badJson,
     });
     assert.equal(res.status, 400);
-    assert.deepEqual(JSON.parse(res.body), { error: 'Invalid JSON payload' });
+    assert.deepEqual(JSON.parse(res.body), { error: 'Malformed JSON' });
   });
 });

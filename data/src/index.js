@@ -1,12 +1,7 @@
-import express from 'express';
+import { createApp } from './app.js';
 import { createStorage } from './storage/index.js';
-import { createRoutes } from './routes.js';
 
-const app = express();
-app.use(express.json());
-
-const storage = createStorage();
-app.use(createRoutes(storage));
+const app = createApp(createStorage());
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {

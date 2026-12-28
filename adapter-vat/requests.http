@@ -1,0 +1,20 @@
+### Health check
+GET http://localhost:3002/health
+
+### Real company number (Google Ireland) -> expect "valid"
+GET http://localhost:3002/vat/IE6388047V
+
+### Made-up number -> expect "invalid"
+GET http://localhost:3002/vat/DE123456789
+
+### Wrong format -> expect 400
+GET http://localhost:3002/vat/hello
+
+# To see "unavailable", start the service against the VIES test service (PowerShell):
+#   $env:VIES_URL = "https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-test-service"
+#   npm start
+# There, 100 is valid, 200 is invalid and 300 means the service is down.
+# Afterwards, go back to the real VIES with: Remove-Item Env:VIES_URL
+
+### Only with the VIES test service -> expect "unavailable"
+GET http://localhost:3002/vat/DE300

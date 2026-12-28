@@ -62,16 +62,29 @@ describe('toInvoice', () => {
     assert.deepEqual(invoice.lineItems, []);
   });
 
-  it('works out an unreadable quantity or price from the line amount', () => {
-    assert.equal(firstLine({ quantity: 'I' }).quantity, 8);
-    assert.equal(firstLine({ unitPrice: null }).unitPriceCents, 12000);
-    const amountOnly = firstLine({ quantity: null, unitPrice: null });
-    assert.deepEqual([amountOnly.quantity, amountOnly.unitPriceCents], [1, 96000]);
+  it('trusts the printed row when the model mixes up the numbers', () => {
+    const correct = { description: 'Beratung', quantity: 8, unitPriceCents: 12000 };
+    assert.deepEqual(firstLine({ quantity: 'I' }), correct);
+    assert.deepEqual(firstLine({ quantity: null, unitPrice: '8' }), correct);
+    assert.deepEqual(firstLine({ quantity: '120', unitPrice: '8' }), correct);
+    assert.deepEqual(firstLine({ quantity: null, unitPrice: null, amount: null }), correct);
   });
 
-  it('does not guess when too little is known', () => {
-    assert.equal(firstLine({ quantity: 'I', amount: null }).quantity, null);
-    assert.equal(firstLine({ unitPrice: null, amount: null }).unitPriceCents, null);
+  it('reads rows with only an amount, or with the price before the quantity', () => {
+    const read = (row, amount) => toInvoice({
+      ...empty, lineItems: [{ description: 'Logo', quantity: null, unitPrice: null, amount }],
+    }, row).lineItems[0];
+    assert.deepEqual(read('Logo $450.00', '450.00'), { description: 'Logo', quantity: 1, unitPriceCents: 45000 });
+    assert.deepEqual(read('Logo 150.00 2 300.00', '300.00'), { description: 'Logo', quantity: 2, unitPriceCents: 15000 });
+  });
+
+  it('does not guess when the row is not clear', () => {
+    const split = 'Logo\ndesign 2\n150.00 300.00';
+    const [item] = toInvoice({
+      ...empty,
+      lineItems: [{ description: 'Logo design', quantity: null, unitPrice: '2', amount: '300.00' }],
+    }, split).lineItems;
+    assert.equal(item.quantity, null);
   });
 
   it('does not add a VAT line that does not explain the total', () => {

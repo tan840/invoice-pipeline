@@ -15,6 +15,43 @@ function printedNumbers(text) {
 }
 
 /**
+ * Reads quantity and unit price from the printed row of a line item, by looking
+ * for two neighbouring numbers that multiply to the line amount.
+ * @param {string} text The text of the PDF.
+ * @param {string | null} description The start of the row.
+ * @param {number | null} amountCents The line amount; if null, the last number in the row.
+ * @returns {{ quantity: number, unitPriceCents: number } | null} null if it is not clear.
+ */
+function readRow(text, description, amountCents) {
+  if (!description) return null;
+  const found = new Map();
+
+  for (const row of text.split('\n')) {
+    const start = row.toLowerCase().indexOf(description.toLowerCase());
+    if (start === -1) continue;
+    const tokens = row.slice(start + description.length).match(/\d[\d.,]*/g) ?? [];
+    const amount = amountCents ?? parseCents(tokens.at(-1));
+
+    // Simple invoices print only an amount, which means one of each
+    if (tokens.length === 1 && parseCents(tokens[0]) === amount) {
+      found.set(`1 ${amount}`, { quantity: 1, unitPriceCents: amount });
+    }
+    for (let i = 0; i + 2 < tokens.length; i += 1) {
+      let [quantity, price] = [tokens[i], tokens[i + 1]];
+      // Some layouts print the price first; prices have cents, whole quantities do not
+      if (/[.,]\d{2}$/.test(quantity) && !/[.,]\d{2}$/.test(price)) {
+        [quantity, price] = [price, quantity];
+      }
+      const result = { quantity: parseNumber(quantity), unitPriceCents: parseCents(price) };
+      if (Math.round(result.quantity * result.unitPriceCents) === amount) {
+        found.set(`${result.quantity} ${result.unitPriceCents}`, result);
+      }
+    }
+  }
+  return found.size === 1 ? [...found.values()][0] : null;
+}
+
+/**
  * Turns the fields copied by the model into an invoice in the format of the
  * data service. A value that is not really printed in the PDF was made up by
  * the model, so it becomes null.
@@ -40,22 +77,15 @@ export function toInvoice(fields, text) {
   }
 
   const lineItems = fields.lineItems.map((line) => {
-    let quantity = printedQuantity(line?.quantity);
-    let unitPriceCents = printedCents(line?.unitPrice);
-    const amountCents = printedCents(line?.amount);
-
-    // If one value is missing, the other two may tell what it is
-    if (quantity === null && unitPriceCents && amountCents) {
-      const derived = Math.round((amountCents / unitPriceCents) * 100) / 100;
-      const isExact = Math.round(derived * unitPriceCents) === amountCents;
-      if (isExact && (derived === 1 || numbers.has(Math.round(derived * 100)))) quantity = derived;
-    }
-    // Simple invoices print only an amount, which means one of each
-    if (quantity === null && unitPriceCents === null && amountCents !== null) quantity = 1;
-    if (unitPriceCents === null && quantity && Number.isInteger(amountCents / quantity)) {
-      unitPriceCents = amountCents === null ? null : amountCents / quantity;
-    }
-    return { description: printed(line?.description), quantity, unitPriceCents };
+    const description = printed(line?.description);
+    // The printed row is more reliable than the model, which sometimes puts a
+    // number in the wrong field. Without a clear row, use what the model copied.
+    const fromRow = readRow(text, description, printedCents(line?.amount));
+    return {
+      description,
+      quantity: fromRow?.quantity ?? printedQuantity(line?.quantity),
+      unitPriceCents: fromRow?.unitPriceCents ?? printedCents(line?.unitPrice),
+    };
   });
 
   // Prices usually exclude VAT while the total includes it. The invoice format

@@ -1,0 +1,58 @@
+### Health check
+GET http://localhost:3003/health
+
+### Correct invoice -> expect "approved"
+POST http://localhost:3003/validate
+Content-Type: application/json
+
+{
+  "vatStatus": "valid",
+  "invoice": {
+    "issuer": "ACME GmbH",
+    "vatNumber": "DE123456789",
+    "invoiceNumber": "2026-0042",
+    "issueDate": "2026-12-10",
+    "currency": "EUR",
+    "totalCents": 12050,
+    "lineItems": [
+      { "description": "Consulting", "quantity": 1, "unitPriceCents": 12050 }
+    ]
+  }
+}
+
+### VIES was down -> expect "review"
+POST http://localhost:3003/validate
+Content-Type: application/json
+
+{
+  "vatStatus": "unavailable",
+  "invoice": {
+    "issuer": "ACME GmbH",
+    "vatNumber": "DE123456789",
+    "invoiceNumber": "2026-0042",
+    "issueDate": "2026-12-10",
+    "currency": "EUR",
+    "totalCents": 12050,
+    "lineItems": [
+      { "description": "Consulting", "quantity": 1, "unitPriceCents": 12050 }
+    ]
+  }
+}
+
+### Several problems -> expect "rejected" with a list of issues
+POST http://localhost:3003/validate
+Content-Type: application/json
+
+{
+  "vatStatus": "invalid",
+  "invoice": {
+    "issuer": "ACME GmbH",
+    "vatNumber": "DE123456789",
+    "issueDate": "2026-02-30",
+    "currency": "euro",
+    "totalCents": 99,
+    "lineItems": [
+      { "description": "Consulting", "quantity": 1, "unitPriceCents": 12050 }
+    ]
+  }
+}

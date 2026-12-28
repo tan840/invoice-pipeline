@@ -1,0 +1,13 @@
+{
+  "name": "invoice-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Starts and tests all services together",
+  "scripts": {
+    "start": "node start-all.js",
+    "demo": "node start-all.js --vies-test",
+    "test": "node --test"
+  },
+  "license": "ISC",
+  "type": "module"
+}

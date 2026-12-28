@@ -1,0 +1,22 @@
+# Needs the other four services running (npm start in each folder) and Ollama.
+# To see "approved" with a sample, start adapter-vat against the VIES test
+# service, as explained in adapter-vat/requests.http.
+
+### Health check
+GET http://localhost:3005/health
+
+### VAT number DE100 -> expect 201 "approved" with the VIES test service
+### (send it twice to see 409; with the real VIES it is "rejected")
+POST http://localhost:3005/process
+Content-Type: application/pdf
+
+< ../adapter-extraction/samples/invoice-vies-test.pdf
+
+### Fake VAT number -> expect 200 "rejected" with the real VIES
+POST http://localhost:3005/process
+Content-Type: application/pdf
+
+< ../adapter-extraction/samples/invoice-german.pdf
+
+### Look up a stored invoice in the data service
+GET http://localhost:3001/invoices/1

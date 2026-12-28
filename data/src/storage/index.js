@@ -11,7 +11,8 @@
 //
 // An invoice object looks like:
 //   { id, issuer, vatNumber, invoiceNumber, issueDate, currency,
-//     totalCents, lineItems: [...], receivedAt }
+//     totalCents, lineItems: [...], decision, receivedAt }
+// decision is 'approved', 'review', or null if it was not given.
 
 import { createSqliteStorage } from './sqlite.js';
 

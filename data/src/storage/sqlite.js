@@ -32,16 +32,23 @@ export function createSqliteStorage(dbPath) {
       currency        TEXT,
       total_cents     INTEGER,
       line_items_json TEXT,
+      decision        TEXT,
       received_at     TEXT NOT NULL,
       UNIQUE (issuer, invoice_number)
     )
   `);
 
+  // Databases created before the decision column existed do not have it yet
+  const columns = db.pragma('table_info(invoices)').map((column) => column.name);
+  if (!columns.includes('decision')) {
+    db.exec('ALTER TABLE invoices ADD COLUMN decision TEXT');
+  }
+
   const insertStmt = db.prepare(`
     INSERT INTO invoices
       (issuer, vat_number, invoice_number, issue_date, currency,
-       total_cents, line_items_json, received_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       total_cents, line_items_json, decision, received_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const getByIdStmt = db.prepare('SELECT * FROM invoices WHERE id = ?');
   const findStmt = db.prepare(
@@ -60,6 +67,7 @@ export function createSqliteStorage(dbPath) {
       currency: row.currency,
       totalCents: row.total_cents,
       lineItems: JSON.parse(row.line_items_json || '[]'),
+      decision: row.decision,
       receivedAt: row.received_at,
     };
   }
@@ -76,6 +84,7 @@ export function createSqliteStorage(dbPath) {
           invoice.currency ?? null,
           invoice.totalCents ?? null,
           JSON.stringify(invoice.lineItems ?? []),
+          invoice.decision ?? null,
           new Date().toISOString()
         );
         return Number(result.lastInsertRowid);

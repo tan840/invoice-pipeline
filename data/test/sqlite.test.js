@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import Database from 'better-sqlite3';
 import { createSqliteStorage } from '../src/storage/sqlite.js';
 
 describe('createSqliteStorage', () => {
@@ -70,6 +71,44 @@ describe('createSqliteStorage', () => {
       const id = await storage.saveInvoice({ issuer: 'NestedCo', invoiceNumber: 'N-1' });
       const loaded = await storage.getInvoiceById(id);
       assert.equal(loaded.issuer, 'NestedCo');
+    } finally {
+      storage.close();
+      rmSync(baseDir, { recursive: true, force: true });
+    }
+  });
+
+  it('stores the decision, or null if there is none', async () => {
+    const storage = createSqliteStorage(':memory:');
+    try {
+      const first = await storage.saveInvoice({ issuer: 'A', invoiceNumber: '1', decision: 'review' });
+      const second = await storage.saveInvoice({ issuer: 'A', invoiceNumber: '2' });
+      assert.equal((await storage.getInvoiceById(first)).decision, 'review');
+      assert.equal((await storage.getInvoiceById(second)).decision, null);
+    } finally {
+      storage.close();
+    }
+  });
+
+  it('adds the decision column to an older database and keeps its invoices', async () => {
+    const baseDir = mkdtempSync(join(tmpdir(), 'invoice-pipeline-test-'));
+    const dbPath = join(baseDir, 'old.db');
+    const old = new Database(dbPath);
+    old.exec(`
+      CREATE TABLE invoices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, issuer TEXT NOT NULL, vat_number TEXT,
+        invoice_number TEXT NOT NULL, issue_date TEXT, currency TEXT, total_cents INTEGER,
+        line_items_json TEXT, received_at TEXT NOT NULL, UNIQUE (issuer, invoice_number)
+      );
+      INSERT INTO invoices (issuer, invoice_number, received_at) VALUES ('Old Co', 'O-1', '2026-12-10');
+    `);
+    old.close();
+
+    const storage = createSqliteStorage(dbPath);
+    try {
+      const invoice = await storage.findInvoice('Old Co', 'O-1');
+      assert.equal(invoice.decision, null);
+      const id = await storage.saveInvoice({ issuer: 'New Co', invoiceNumber: 'N-1', decision: 'approved' });
+      assert.equal((await storage.getInvoiceById(id)).decision, 'approved');
     } finally {
       storage.close();
       rmSync(baseDir, { recursive: true, force: true });

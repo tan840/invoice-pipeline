@@ -43,6 +43,13 @@ describe('validateInvoice', () => {
     assert.equal(validateInvoice({ ...base, lineItems: 'x' }).length, 1);
   });
 
+  it('accepts only the decisions of invoices that are stored', () => {
+    const base = { issuer: 'A', invoiceNumber: '1' };
+    assert.deepEqual(validateInvoice({ ...base, decision: 'approved' }), []);
+    assert.deepEqual(validateInvoice({ ...base, decision: 'review' }), []);
+    assert.equal(validateInvoice({ ...base, decision: 'rejected' }).length, 1);
+  });
+
   it('treats null optional fields as absent', () => {
     assert.deepEqual(
       validateInvoice({ issuer: 'A', invoiceNumber: '1', totalCents: null, lineItems: null }),

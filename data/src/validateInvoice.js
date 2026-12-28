@@ -38,5 +38,10 @@ export function validateInvoice(inv) {
     errors.push('lineItems must be an array');
   }
 
+  // Rejected invoices are not stored, so 'rejected' is not accepted here
+  if (isPresent(inv.decision) && !['approved', 'review'].includes(inv.decision)) {
+    errors.push("decision must be 'approved' or 'review'");
+  }
+
   return errors;
 }

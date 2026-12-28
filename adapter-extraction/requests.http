@@ -1,0 +1,23 @@
+# Needs Ollama running, with the model installed: ollama pull qwen2.5-coder:3b
+# To use another installed model (PowerShell): $env:OLLAMA_MODEL = "name"
+
+### Health check
+GET http://localhost:3004/health
+
+### English sample invoice
+POST http://localhost:3004/extract
+Content-Type: application/pdf
+
+< ./samples/invoice-english.pdf
+
+### German sample invoice
+POST http://localhost:3004/extract
+Content-Type: application/pdf
+
+< ./samples/invoice-german.pdf
+
+### Not a PDF -> expect 400
+POST http://localhost:3004/extract
+Content-Type: application/pdf
+
+hello

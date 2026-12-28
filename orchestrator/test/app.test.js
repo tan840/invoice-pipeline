@@ -10,7 +10,7 @@ describe('orchestrator app', () => {
   before(async () => {
     await new Promise((resolve, reject) => {
       // Port 0 lets the system pick a free port
-      server = createApp(services).listen(0, '127.0.0.1', (err) => (err ? reject(err) : resolve()));
+      server = createApp(services, { apiKey: 'test-key' }).listen(0, '127.0.0.1', (err) => (err ? reject(err) : resolve()));
     });
     baseUrl = `http://127.0.0.1:${server.address().port}`;
   });
@@ -27,9 +27,9 @@ describe('orchestrator app', () => {
     server.close();
   });
 
-  async function post(body = '%PDF', type = 'application/pdf') {
+  async function post(body = '%PDF', type = 'application/pdf', keyHeader = { 'X-API-Key': 'test-key' }) {
     const res = await fetch(`${baseUrl}/process`, {
-      method: 'POST', headers: { 'Content-Type': type }, body,
+      method: 'POST', headers: { 'Content-Type': type, ...keyHeader }, body,
     });
     return { status: res.status, reply: await res.json() };
   }
@@ -43,6 +43,21 @@ describe('orchestrator app', () => {
     const res = await fetch(`${baseUrl}/docs`);
     assert.equal(res.status, 200);
     assert.match(await res.text(), /swagger-ui/);
+  });
+
+  it('returns 401 without the right API key, and does no work', async () => {
+    services.extract = async () => assert.fail('the services must not be called');
+    for (const keyHeader of [{}, { 'X-API-Key': '' }, { 'X-API-Key': 'wrong' }]) {
+      const { status, reply } = await post('%PDF', 'application/pdf', keyHeader);
+      assert.equal(status, 401);
+      assert.deepEqual(reply, { error: 'Missing or wrong API key' });
+    }
+  });
+
+  it('cannot be created without an API key', () => {
+    for (const apiKey of [undefined, '']) {
+      assert.throws(() => createApp(services, { apiKey }), TypeError);
+    }
   });
 
   it('answers 201 when stored, 200 when rejected and 409 for a duplicate', async () => {

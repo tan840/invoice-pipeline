@@ -1,7 +1,7 @@
 import express, { Router } from 'express';
 import { processInvoice } from './processInvoice.js';
 
-export function createRoutes(services) {
+export function createRoutes(services, checkApiKey) {
   const router = Router();
 
   router.get('/health', (req, res) => {
@@ -9,9 +9,10 @@ export function createRoutes(services) {
   });
 
   // Process an invoice: POST /process with the PDF file itself as the body.
+  // The key is checked first, so nobody can upload files without it.
   //   201 stored, 200 rejected (so not stored), 409 already stored before
   const readPdfBody = express.raw({ type: 'application/pdf', limit: '10mb' });
-  router.post('/process', readPdfBody, async (req, res) => {
+  router.post('/process', checkApiKey, readPdfBody, async (req, res) => {
     if (!Buffer.isBuffer(req.body)) {
       return res.status(415).json({ error: 'Send a PDF file with Content-Type: application/pdf' });
     }

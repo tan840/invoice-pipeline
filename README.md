@@ -19,6 +19,8 @@ npm test                  # run the tests of all services
 
 `npm run demo` starts the services against the VIES test service. With it, `adapter-extraction/samples/invoice-vies-test.pdf` is approved.
 
+The orchestrator only accepts requests with an API key in the `X-API-Key` header. The first start creates a random key in the file `.env`, and the CLI reads it from there. This file is not in Git.
+
 | Service | Port | Task |
 |---|---|---|
 | data | 3001 | Stores invoices in SQLite |

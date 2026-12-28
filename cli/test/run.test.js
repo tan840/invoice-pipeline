@@ -24,7 +24,7 @@ describe('cli', () => {
     server = createServer(async (req, res) => {
       let size = 0;
       for await (const chunk of req) size += chunk.length;
-      received = { request: `${req.method} ${req.url}`, type: req.headers['content-type'], size };
+      received = { request: `${req.method} ${req.url}`, type: req.headers['content-type'], key: req.headers['x-api-key'], size };
       res.writeHead(answer.status);
       res.end(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body));
     });
@@ -39,7 +39,7 @@ describe('cli', () => {
 
   function runWith(status, body) {
     answer = { status, body };
-    return run([anyFile], { url });
+    return run([anyFile], { url, apiKey: 'test-key' });
   }
 
   it('sends the file and prints a stored invoice', async () => {
@@ -51,6 +51,7 @@ describe('cli', () => {
     assert.doesNotMatch(output, /Problems/);
     assert.equal(received.request, 'POST /process');
     assert.equal(received.type, 'application/pdf');
+    assert.equal(received.key, 'test-key');
     assert.ok(received.size > 0);
   });
 
@@ -84,6 +85,9 @@ describe('cli', () => {
   it('exits with 2 when the invoice could not be processed', async () => {
     const refused = await runWith(422, { error: 'no text' });
     assert.deepEqual(refused, { output: 'Not processed: no text', exitCode: 2 });
+    const wrongKey = await runWith(401, { error: 'Missing or wrong API key' });
+    assert.equal(wrongKey.exitCode, 2);
+    assert.match(wrongKey.output, /API_KEY/);
     assert.equal((await runWith(200, 'not json')).exitCode, 2);
     assert.equal((await runWith(200, {})).exitCode, 2);
   });

@@ -3,7 +3,8 @@
 //   node start-all.js --vies-test  uses the VIES test service, where the
 //                                  VAT number of samples/invoice-vies-test.pdf is valid
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { appendFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -16,6 +17,15 @@ const notInstalled = SERVICES.filter((name) => !existsSync(join(root, name, 'nod
 if (notInstalled.length > 0) {
   console.error(`Run "npm install" first in: ${notInstalled.join(', ')}`);
   process.exit(1);
+}
+
+// The orchestrator needs an API key. The CLI reads it from the same .env file.
+const envFile = join(root, '.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+if (!process.env.API_KEY) {
+  process.env.API_KEY = randomBytes(24).toString('hex');
+  appendFileSync(envFile, `\nAPI_KEY=${process.env.API_KEY}\n`);
+  console.log('Created a new API key in the .env file');
 }
 
 const env = { ...process.env };

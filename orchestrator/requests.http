@@ -2,6 +2,9 @@
 # To see "approved" with a sample, start adapter-vat against the VIES test
 # service, as explained in adapter-vat/requests.http.
 
+# Paste the value of API_KEY from the .env file in the main folder:
+@apiKey = change-me
+
 ### Health check
 GET http://localhost:3005/health
 
@@ -9,14 +12,22 @@ GET http://localhost:3005/health
 ### (send it twice to see 409; with the real VIES it is "rejected")
 POST http://localhost:3005/process
 Content-Type: application/pdf
+X-API-Key: {{apiKey}}
 
 < ../adapter-extraction/samples/invoice-vies-test.pdf
 
 ### Fake VAT number -> expect 200 "rejected" with the real VIES
 POST http://localhost:3005/process
 Content-Type: application/pdf
+X-API-Key: {{apiKey}}
 
 < ../adapter-extraction/samples/invoice-german.pdf
 
 ### Look up a stored invoice in the data service
 GET http://localhost:3001/invoices/1
+
+### No API key -> expect 401
+POST http://localhost:3005/process
+Content-Type: application/pdf
+
+< ../adapter-extraction/samples/invoice-german.pdf

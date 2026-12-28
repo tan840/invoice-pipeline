@@ -1,18 +1,21 @@
 import express from 'express';
 import swaggerUi from 'swagger-ui-express';
 import apiSpec from '../openapi.json' with { type: 'json' };
+import { requireApiKey } from './requireApiKey.js';
 import { createRoutes } from './routes.js';
 
 /**
  * Builds the Express app without starting a server, so tests can use it
  * with fake services.
  * @param services An object implementing the interface in services.js.
+ * @param {object} options
+ * @param {string} options.apiKey The key clients must send to process an invoice.
  */
-export function createApp(services) {
+export function createApp(services, { apiKey }) {
   const app = express();
   // Interactive API documentation, from openapi.json
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(apiSpec));
-  app.use(createRoutes(services));
+  app.use(createRoutes(services, requireApiKey(apiKey)));
 
   // Error handler: must be added last and must take 4 arguments.
   // It makes sure every error is answered with JSON, never HTML or a stack trace.

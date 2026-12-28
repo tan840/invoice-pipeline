@@ -10,12 +10,14 @@ const TIMEOUT_MS = 180000;
  * @param {string[]} args The command line arguments.
  * @param {object} [options]
  * @param {string} [options.url] Address of the orchestrator.
+ * @param {string} [options.apiKey] Key for the orchestrator.
  * @returns {Promise<{ output: string, exitCode: number }>}
  *   exitCode is 0 if the invoice was stored, 1 if it was rejected or already
  *   stored before, and 2 if it could not be processed.
  */
 export async function run(args, {
   url = process.env.ORCHESTRATOR_URL || 'http://localhost:3005',
+  apiKey = process.env.API_KEY ?? '',
 } = {}) {
   const failed = (output) => ({ output, exitCode: 2 });
   if (args.length !== 1 || args[0].startsWith('-')) return failed(USAGE);
@@ -32,7 +34,7 @@ export async function run(args, {
   try {
     const res = await fetch(`${url}/process`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/pdf' },
+      headers: { 'Content-Type': 'application/pdf', 'X-API-Key': apiKey },
       body: pdf,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -43,6 +45,9 @@ export async function run(args, {
     return failed(`No usable answer from the orchestrator at ${url}. Start the services with: npm start`);
   }
 
+  if (status === 401) {
+    return failed('The orchestrator refused the API key. It must be the API_KEY in the .env file; restart the services after changing it.');
+  }
   // 201 stored, 200 rejected, 409 already stored; the rest are errors
   if (![200, 201, 409].includes(status) || !reply?.invoice) {
     return failed(`Not processed: ${reply?.error ?? `HTTP ${status}`}`);

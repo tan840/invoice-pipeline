@@ -312,8 +312,26 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "The API key is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Missing or wrong API key"
+                }
+              }
+            }
           }
-        }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
       }
     }
   },
@@ -485,6 +503,14 @@
             "type": "string"
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "The value of API_KEY in the .env file"
       }
     }
   }

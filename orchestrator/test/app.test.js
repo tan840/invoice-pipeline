@@ -39,6 +39,12 @@ describe('orchestrator app', () => {
     assert.deepEqual(await res.json(), { status: 'ok', service: 'orchestrator' });
   });
 
+  it('serves the API documentation on GET /docs', async () => {
+    const res = await fetch(`${baseUrl}/docs`);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /swagger-ui/);
+  });
+
   it('answers 201 when stored, 200 when rejected and 409 for a duplicate', async () => {
     const stored = await post();
     assert.equal(stored.status, 201);

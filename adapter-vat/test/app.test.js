@@ -36,6 +36,12 @@ describe('VAT adapter app', () => {
     assert.deepEqual(await res.json(), { status: 'ok', service: 'adapter-vat' });
   });
 
+  it('serves the API documentation on GET /docs', async () => {
+    const res = await fetch(`${baseUrl}/docs`);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /swagger-ui/);
+  });
+
   for (const status of ['valid', 'invalid', 'unavailable']) {
     it(`passes on the answer "${status}" from VIES`, async () => {
       viesStatus = status;

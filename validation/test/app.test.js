@@ -43,6 +43,12 @@ describe('validation service app', () => {
     assert.deepEqual(await res.json(), { status: 'ok', service: 'validation' });
   });
 
+  it('serves the API documentation on GET /docs', async () => {
+    const res = await fetch(`${baseUrl}/docs`);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /swagger-ui/);
+  });
+
   it('answers 200 with the decision, using the VAT status it was given', async () => {
     const expected = { valid: 'approved', invalid: 'rejected', unavailable: 'review' };
     for (const [vatStatus, decision] of Object.entries(expected)) {

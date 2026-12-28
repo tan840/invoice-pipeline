@@ -1,0 +1,543 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Data service",
+    "version": "1.0.0",
+    "description": "Data layer. Stores and finds invoices."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This service (port 3001 by default)"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Check that the service is running",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "The service is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "service"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    },
+                    "service": {
+                      "const": "data"
+                    }
+                  }
+                },
+                "example": {
+                  "status": "ok",
+                  "service": "data"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invoices": {
+      "post": {
+        "summary": "Store an invoice",
+        "operationId": "saveInvoice",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInvoice"
+              },
+              "example": {
+                "issuer": "Demo Studio GmbH",
+                "vatNumber": "DE100",
+                "invoiceNumber": "DS-2026-007",
+                "issueDate": "2026-12-14",
+                "currency": "EUR",
+                "totalCents": 47600,
+                "lineItems": [
+                  {
+                    "description": "Logo design",
+                    "quantity": 2,
+                    "unitPriceCents": 15000
+                  },
+                  {
+                    "description": "Print files",
+                    "quantity": 5,
+                    "unitPriceCents": 2000
+                  },
+                  {
+                    "description": "VAT",
+                    "quantity": 1,
+                    "unitPriceCents": 7600
+                  }
+                ],
+                "decision": "approved"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "example": {
+                  "id": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The invoice is not valid, or the body is not JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorList"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "examples": {
+                  "invalid invoice": {
+                    "value": {
+                      "errors": [
+                        "issuer is required and must be a non-empty string"
+                      ]
+                    }
+                  },
+                  "not JSON": {
+                    "value": {
+                      "error": "Malformed JSON"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This issuer and invoice number are already stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Invoice already exists"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Find an invoice by issuer and number",
+        "operationId": "findInvoice",
+        "parameters": [
+          {
+            "name": "issuer",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Demo Studio GmbH"
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "DS-2026-007"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The result; invoice is null if nothing was found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "found",
+                    "invoice"
+                  ],
+                  "properties": {
+                    "found": {
+                      "type": "boolean"
+                    },
+                    "invoice": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/StoredInvoice"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "examples": {
+                  "found": {
+                    "value": {
+                      "found": true,
+                      "invoice": {
+                        "id": 1,
+                        "issuer": "Demo Studio GmbH",
+                        "vatNumber": "DE100",
+                        "invoiceNumber": "DS-2026-007",
+                        "issueDate": "2026-12-14",
+                        "currency": "EUR",
+                        "totalCents": 47600,
+                        "lineItems": [
+                          {
+                            "description": "Logo design",
+                            "quantity": 2,
+                            "unitPriceCents": 15000
+                          },
+                          {
+                            "description": "Print files",
+                            "quantity": 5,
+                            "unitPriceCents": 2000
+                          },
+                          {
+                            "description": "VAT",
+                            "quantity": 1,
+                            "unitPriceCents": 7600
+                          }
+                        ],
+                        "decision": "approved",
+                        "receivedAt": "2026-12-28T18:01:08.106Z"
+                      }
+                    }
+                  },
+                  "not found": {
+                    "value": {
+                      "found": false,
+                      "invoice": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A parameter is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "issuer and number query parameters are required"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invoices/{id}": {
+      "get": {
+        "summary": "Get one invoice",
+        "operationId": "getInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "example": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredInvoice"
+                },
+                "example": {
+                  "id": 1,
+                  "issuer": "Demo Studio GmbH",
+                  "vatNumber": "DE100",
+                  "invoiceNumber": "DS-2026-007",
+                  "issueDate": "2026-12-14",
+                  "currency": "EUR",
+                  "totalCents": 47600,
+                  "lineItems": [
+                    {
+                      "description": "Logo design",
+                      "quantity": 2,
+                      "unitPriceCents": 15000
+                    },
+                    {
+                      "description": "Print files",
+                      "quantity": 5,
+                      "unitPriceCents": 2000
+                    },
+                    {
+                      "description": "VAT",
+                      "quantity": 1,
+                      "unitPriceCents": 7600
+                    }
+                  ],
+                  "decision": "approved",
+                  "receivedAt": "2026-12-28T18:01:08.106Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The id is not a number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "id must be a number"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no invoice with this id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Invoice not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LineItem": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unitPriceCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Price of one unit in cents"
+          }
+        }
+      },
+      "NewInvoice": {
+        "type": "object",
+        "required": [
+          "issuer",
+          "invoiceNumber"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vatNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "With country code, e.g. DE123456789"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "minLength": 1
+          },
+          "issueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM-DD; as printed if it could not be read"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 4217 code"
+          },
+          "totalCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Total including tax, in cents"
+          },
+          "lineItems": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            }
+          },
+          "decision": {
+            "enum": [
+              "approved",
+              "review",
+              null
+            ]
+          }
+        }
+      },
+      "StoredInvoice": {
+        "type": "object",
+        "required": [
+          "id",
+          "issuer",
+          "vatNumber",
+          "invoiceNumber",
+          "issueDate",
+          "currency",
+          "totalCents",
+          "lineItems",
+          "decision",
+          "receivedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Company that sent the invoice"
+          },
+          "vatNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "With country code, e.g. DE123456789"
+          },
+          "invoiceNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM-DD; as printed if it could not be read"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 4217 code"
+          },
+          "totalCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Total including tax, in cents"
+          },
+          "lineItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            }
+          },
+          "decision": {
+            "enum": [
+              "approved",
+              "review",
+              null
+            ]
+          },
+          "receivedAt": {
+            "type": "string",
+            "description": "When the invoice was stored (ISO 8601)"
+          }
+        }
+      },
+      "ErrorList": {
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,10 +1,14 @@
 import express from 'express';
+import swaggerUi from 'swagger-ui-express';
+import apiSpec from '../openapi.json' with { type: 'json' };
 import { createRoutes } from './routes.js';
 
 /** Builds the Express app without starting a server, so tests can use it. */
 export function createApp() {
   const app = express();
   app.use(express.json());
+  // Interactive API documentation, from openapi.json
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(apiSpec));
   app.use(createRoutes());
 
   // Error handler: must be added last and must take 4 arguments.

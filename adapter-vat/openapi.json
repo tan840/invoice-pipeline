@@ -1,0 +1,144 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "VAT adapter",
+    "version": "1.0.0",
+    "description": "Adapter layer. Checks EU VAT numbers through VIES, the service of the European Commission."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This service (port 3002 by default)"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Check that the service is running",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "The service is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "service"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    },
+                    "service": {
+                      "const": "adapter-vat"
+                    }
+                  }
+                },
+                "example": {
+                  "status": "ok",
+                  "service": "adapter-vat"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vat/{vatNumber}": {
+      "get": {
+        "summary": "Check a VAT number",
+        "operationId": "checkVat",
+        "parameters": [
+          {
+            "name": "vatNumber",
+            "in": "path",
+            "required": true,
+            "description": "EU country code and number. Spaces, hyphens and lower case are accepted.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "IE6388047V"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer. unavailable means VIES gave no answer, so try again later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "vatNumber",
+                    "status"
+                  ],
+                  "properties": {
+                    "vatNumber": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "valid",
+                        "invalid",
+                        "unavailable"
+                      ]
+                    }
+                  }
+                },
+                "examples": {
+                  "valid": {
+                    "value": {
+                      "vatNumber": "IE6388047V",
+                      "status": "valid"
+                    }
+                  },
+                  "invalid": {
+                    "value": {
+                      "vatNumber": "DE123456789",
+                      "status": "invalid"
+                    }
+                  },
+                  "unavailable": {
+                    "value": {
+                      "vatNumber": "DE300",
+                      "status": "unavailable"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not written like an EU VAT number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "VAT number must be an EU country code followed by 2 to 12 characters, e.g. DE123456789"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

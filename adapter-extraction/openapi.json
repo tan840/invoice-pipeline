@@ -1,0 +1,281 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Extraction adapter",
+    "version": "1.0.0",
+    "description": "Adapter layer. Reads the invoice fields from a PDF with a local AI model (Ollama)."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This service (port 3004 by default)"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Check that the service is running",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "The service is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "service"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    },
+                    "service": {
+                      "const": "adapter-extraction"
+                    }
+                  }
+                },
+                "example": {
+                  "status": "ok",
+                  "service": "adapter-extraction"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extract": {
+      "post": {
+        "summary": "Read the fields of a PDF invoice",
+        "operationId": "extractInvoice",
+        "requestBody": {
+          "required": true,
+          "description": "The PDF file itself, at most 10 MB",
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "application/pdf"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The fields that were found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "invoice"
+                  ],
+                  "properties": {
+                    "invoice": {
+                      "$ref": "#/components/schemas/Invoice"
+                    }
+                  }
+                },
+                "example": {
+                  "invoice": {
+                    "issuer": "Demo Studio GmbH",
+                    "vatNumber": "DE100",
+                    "invoiceNumber": "DS-2026-007",
+                    "issueDate": "2026-12-14",
+                    "currency": "EUR",
+                    "totalCents": 47600,
+                    "lineItems": [
+                      {
+                        "description": "Logo design",
+                        "quantity": 2,
+                        "unitPriceCents": 15000
+                      },
+                      {
+                        "description": "Print files",
+                        "quantity": 5,
+                        "unitPriceCents": 2000
+                      },
+                      {
+                        "description": "VAT",
+                        "quantity": 1,
+                        "unitPriceCents": 7600
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file is not a readable PDF",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "The file is not a readable PDF"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 10 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "request entity too large"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not a PDF",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Send a PDF file with Content-Type: application/pdf"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The PDF has no text (for example a scan), or too much text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "The PDF contains no text; scanned invoices are not supported"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The AI model is down or too slow",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "The extraction model is not available, try again later"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LineItem": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unitPriceCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Price of one unit in cents"
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "required": [
+          "issuer",
+          "vatNumber",
+          "invoiceNumber",
+          "issueDate",
+          "currency",
+          "totalCents",
+          "lineItems"
+        ],
+        "description": "A field that was not found is null.",
+        "properties": {
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Company that sent the invoice"
+          },
+          "vatNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "With country code, e.g. DE123456789"
+          },
+          "invoiceNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM-DD; as printed if it could not be read"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 4217 code"
+          },
+          "totalCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Total including tax, in cents"
+          },
+          "lineItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

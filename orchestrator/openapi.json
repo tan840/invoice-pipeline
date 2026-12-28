@@ -1,0 +1,491 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Orchestrator",
+    "version": "1.0.0",
+    "description": "Process-centric layer. Runs one invoice through the extraction, VAT, validation and data services."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "This service (port 3005 by default)"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Check that the service is running",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "The service is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "service"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "ok"
+                    },
+                    "service": {
+                      "const": "orchestrator"
+                    }
+                  }
+                },
+                "example": {
+                  "status": "ok",
+                  "service": "orchestrator"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/process": {
+      "post": {
+        "summary": "Process a PDF invoice",
+        "description": "Extracts the fields, checks the VAT number, applies the business rules and stores the invoice unless it is rejected. If the VAT adapter gives no answer, the invoice goes on and needs a review.",
+        "operationId": "processInvoice",
+        "requestBody": {
+          "required": true,
+          "description": "The PDF file itself, at most 10 MB",
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "contentMediaType": "application/pdf"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rejected, so not stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                },
+                "example": {
+                  "decision": "rejected",
+                  "issues": [
+                    {
+                      "rule": "vat-number",
+                      "severity": "error",
+                      "message": "VIES says the VAT number is not valid"
+                    }
+                  ],
+                  "vatStatus": "invalid",
+                  "id": null,
+                  "duplicate": false,
+                  "invoice": {
+                    "issuer": "Demo Studio GmbH",
+                    "vatNumber": "DE100",
+                    "invoiceNumber": "DS-2026-007",
+                    "issueDate": "2026-12-14",
+                    "currency": "EUR",
+                    "totalCents": 47600,
+                    "lineItems": [
+                      {
+                        "description": "Logo design",
+                        "quantity": 2,
+                        "unitPriceCents": 15000
+                      },
+                      {
+                        "description": "Print files",
+                        "quantity": 5,
+                        "unitPriceCents": 2000
+                      },
+                      {
+                        "description": "VAT",
+                        "quantity": 1,
+                        "unitPriceCents": 7600
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Approved or needs review, and stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                },
+                "examples": {
+                  "approved": {
+                    "value": {
+                      "decision": "approved",
+                      "issues": [],
+                      "vatStatus": "valid",
+                      "id": 1,
+                      "duplicate": false,
+                      "invoice": {
+                        "issuer": "Demo Studio GmbH",
+                        "vatNumber": "DE100",
+                        "invoiceNumber": "DS-2026-007",
+                        "issueDate": "2026-12-14",
+                        "currency": "EUR",
+                        "totalCents": 47600,
+                        "lineItems": [
+                          {
+                            "description": "Logo design",
+                            "quantity": 2,
+                            "unitPriceCents": 15000
+                          },
+                          {
+                            "description": "Print files",
+                            "quantity": 5,
+                            "unitPriceCents": 2000
+                          },
+                          {
+                            "description": "VAT",
+                            "quantity": 1,
+                            "unitPriceCents": 7600
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "review": {
+                    "value": {
+                      "decision": "review",
+                      "issues": [
+                        {
+                          "rule": "vat-number",
+                          "severity": "warning",
+                          "message": "the VAT number could not be checked"
+                        }
+                      ],
+                      "vatStatus": "unavailable",
+                      "id": 1,
+                      "duplicate": false,
+                      "invoice": {
+                        "issuer": "Demo Studio GmbH",
+                        "vatNumber": "DE100",
+                        "invoiceNumber": "DS-2026-007",
+                        "issueDate": "2026-12-14",
+                        "currency": "EUR",
+                        "totalCents": 47600,
+                        "lineItems": [
+                          {
+                            "description": "Logo design",
+                            "quantity": 2,
+                            "unitPriceCents": 15000
+                          },
+                          {
+                            "description": "Print files",
+                            "quantity": 5,
+                            "unitPriceCents": 2000
+                          },
+                          {
+                            "description": "VAT",
+                            "quantity": 1,
+                            "unitPriceCents": 7600
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This invoice was already stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Result"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "example": {
+                  "error": "Invoice already exists",
+                  "decision": "approved",
+                  "issues": [],
+                  "vatStatus": "valid",
+                  "id": null,
+                  "duplicate": true,
+                  "invoice": {
+                    "issuer": "Demo Studio GmbH",
+                    "vatNumber": "DE100",
+                    "invoiceNumber": "DS-2026-007",
+                    "issueDate": "2026-12-14",
+                    "currency": "EUR",
+                    "totalCents": 47600,
+                    "lineItems": [
+                      {
+                        "description": "Logo design",
+                        "quantity": 2,
+                        "unitPriceCents": 15000
+                      },
+                      {
+                        "description": "Print files",
+                        "quantity": 5,
+                        "unitPriceCents": 2000
+                      },
+                      {
+                        "description": "VAT",
+                        "quantity": 1,
+                        "unitPriceCents": 7600
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The file is not a readable PDF",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "The file is not a readable PDF"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 10 MB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "request entity too large"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not a PDF",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Send a PDF file with Content-Type: application/pdf"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The PDF has no text (for example a scan), or too much text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "The PDF contains no text; scanned invoices are not supported"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The extraction, validation or data service is down",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "The extraction service is not available, try again later"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LineItem": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "unitPriceCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Price of one unit in cents"
+          }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "required": [
+          "issuer",
+          "vatNumber",
+          "invoiceNumber",
+          "issueDate",
+          "currency",
+          "totalCents",
+          "lineItems"
+        ],
+        "description": "A field that was not found is null.",
+        "properties": {
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Company that sent the invoice"
+          },
+          "vatNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "With country code, e.g. DE123456789"
+          },
+          "invoiceNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM-DD; as printed if it could not be read"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 4217 code"
+          },
+          "totalCents": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Total including tax, in cents"
+          },
+          "lineItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LineItem"
+            }
+          }
+        }
+      },
+      "Issue": {
+        "type": "object",
+        "required": [
+          "rule",
+          "severity",
+          "message"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "error",
+              "warning"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Result": {
+        "type": "object",
+        "required": [
+          "decision",
+          "issues",
+          "vatStatus",
+          "id",
+          "duplicate",
+          "invoice"
+        ],
+        "properties": {
+          "decision": {
+            "enum": [
+              "approved",
+              "review",
+              "rejected"
+            ]
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Issue"
+            }
+          },
+          "vatStatus": {
+            "enum": [
+              "valid",
+              "invalid",
+              "unavailable",
+              null
+            ],
+            "description": "null if the invoice has no VAT number"
+          },
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Id in the data service; null if not stored now"
+          },
+          "duplicate": {
+            "type": "boolean"
+          },
+          "invoice": {
+            "$ref": "#/components/schemas/Invoice"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

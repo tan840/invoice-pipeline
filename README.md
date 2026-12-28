@@ -27,3 +27,7 @@ npm test                  # run the tests of all services
 | adapter-extraction | 3004 | Reads the fields from a PDF |
 | orchestrator | 3005 | Runs an invoice through the other services |
 | cli | - | Sends a PDF to the orchestrator and prints the result |
+
+## API documentation
+
+While the services are running, each one shows its documentation at `/docs`, for example http://localhost:3005/docs for the orchestrator. The source is the `openapi.json` file in each service folder.

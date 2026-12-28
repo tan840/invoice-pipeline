@@ -67,6 +67,12 @@ describe('data service app', () => {
     assert.deepEqual(JSON.parse(res.body), { status: 'ok', service: 'data' });
   });
 
+  it('serves the API documentation on GET /docs/', async () => {
+    const res = await invokeApp(app, { method: 'GET', url: '/docs/' });
+    assert.equal(res.status, 200);
+    assert.match(res.body, /swagger-ui/);
+  });
+
   it('returns 400 JSON on malformed JSON request body', async () => {
     const badJson = '{invalid';
     const res = await invokeApp(app, {

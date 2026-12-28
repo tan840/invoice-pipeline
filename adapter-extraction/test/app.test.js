@@ -36,6 +36,12 @@ describe('extraction adapter app', () => {
     assert.deepEqual(await res.json(), { status: 'ok', service: 'adapter-extraction' });
   });
 
+  it('serves the API documentation on GET /docs', async () => {
+    const res = await fetch(`${baseUrl}/docs`);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /swagger-ui/);
+  });
+
   it('gives the text of the PDF to the model and answers with an invoice', async () => {
     let seenText;
     extractFields = async (text) => {
